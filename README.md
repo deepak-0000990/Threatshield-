@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Threatshield
 
 **Threatshield** is a Rust-based Android anti-malware, anti-spyware, call/SMS phishing defense, and privacy protection platform.
@@ -170,3 +171,6 @@ Copy `.env.example` to `.env` (never commit `.env`) and populate strong generate
 - [Android Platform Limitations](docs/ANDROID_LIMITATIONS.md) — Honest documentation of OS sandboxing, Play policy restrictions, DNS-only VPN/SMS/Call limits, and spyware detection bounds.
 - [Tests & Safe Fixtures](tests/README.md) — Offline contract checks, static security audits, and synthetic RFC 2606 fixtures.
 - [Web Dashboard](web/README.md) — Standalone zero-dependency Node 24 ES-modules SPA, reverse proxy, Docker/Nginx config, and `node --test` suite.
+=======
+# Threatshield-
+>>>>>>> afa97072791081d75b8f190836b1c4bf89123e67
