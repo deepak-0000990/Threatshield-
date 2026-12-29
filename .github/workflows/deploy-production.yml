@@ -1,0 +1,130 @@
+name: Deploy Production
+
+on:
+  workflow_run:
+    workflows: ["Docker Build & Push"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Immutable image tag to deploy (e.g. sha-<full-sha> or 1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to Production VPS
+    # Never deploy from untrusted pull requests or failed upstream builds.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.event != 'pull_request')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: production
+    steps:
+      # Hardening note: pin third-party actions to full commit SHAs before production use.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+
+      - name: Resolve and validate immutable image tag
+        id: resolve_tag
+        env:
+          INPUT_TAG: ${{ inputs.image_tag }}
+          RUN_SHA: ${{ github.event.workflow_run.head_sha }}
+          FALLBACK_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ -n "${INPUT_TAG}" ]; then
+            TAG="${INPUT_TAG}"
+          elif [ -n "${RUN_SHA}" ]; then
+            TAG="sha-${RUN_SHA}"
+          else
+            TAG="sha-${FALLBACK_SHA}"
+          fi
+          # Enforce strict immutable tag characters and forbid mutable 'latest'.
+          if [ "${TAG}" = "latest" ] || ! [[ "${TAG}" =~ ^(sha-[a-f0-9]{7,40}|[0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "ERROR: Refusing to deploy invalid or mutable tag: ${TAG}"
+            exit 1
+          fi
+          echo "image_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Deploying immutable tag: ${TAG}"
+
+      - name: Configure SSH client
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -euo pipefail
+          umask 077
+          mkdir -p "${HOME}/.ssh"
+          printf '%s\n' "${VPS_SSH_KEY}" > "${HOME}/.ssh/deploy_key"
+          chmod 600 "${HOME}/.ssh/deploy_key"
+          # Populate known_hosts (recommend pinning VPS_SSH_KNOWN_HOSTS secret in production).
+          ssh-keyscan -H "${VPS_HOST}" >> "${HOME}/.ssh/known_hosts"
+
+      - name: Copy deployment manifests and scripts to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          DEPLOY_DIR: /opt/threatshield
+        run: |
+          set -euo pipefail
+          ssh -i "${HOME}/.ssh/deploy_key" -o BatchMode=yes "${VPS_USERNAME}@${VPS_HOST}" \
+            "mkdir -p ${DEPLOY_DIR}/infrastructure/docker ${DEPLOY_DIR}/infrastructure/nginx ${DEPLOY_DIR}/infrastructure/monitoring ${DEPLOY_DIR}/infrastructure/deployment ${DEPLOY_DIR}/backend/database/migrations"
+          scp -i "${HOME}/.ssh/deploy_key" -r \
+            infrastructure/docker infrastructure/nginx infrastructure/monitoring infrastructure/deployment \
+            "${VPS_USERNAME}@${VPS_HOST}:${DEPLOY_DIR}/infrastructure/"
+          scp -i "${HOME}/.ssh/deploy_key" \
+            backend/database/migrations/*.sql \
+            "${VPS_USERNAME}@${VPS_HOST}:${DEPLOY_DIR}/backend/database/migrations/"
+
+      - name: Execute deployment with health checks and automatic rollback
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          REGISTRY_USERNAME: ${{ secrets.REGISTRY_USERNAME }}
+          REGISTRY_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          REDIS_URL: ${{ secrets.REDIS_URL }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          IMAGE_TAG: ${{ steps.resolve_tag.outputs.image_tag }}
+          IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+          DEPLOY_DIR: /opt/threatshield
+        run: |
+          set -euo pipefail
+          # Stream runtime secrets securely over SSH stdin with 0600 permissions; never print them.
+          {
+            printf 'REGISTRY_USERNAME=%s\n' "${REGISTRY_USERNAME}"
+            printf 'REGISTRY_TOKEN=%s\n' "${REGISTRY_TOKEN}"
+            printf 'DATABASE_URL=%s\n' "${DATABASE_URL}"
+            printf 'REDIS_URL=%s\n' "${REDIS_URL}"
+            printf 'JWT_SECRET=%s\n' "${JWT_SECRET}"
+            printf 'IMAGE_REGISTRY=%s\n' "${IMAGE_REGISTRY}"
+            printf 'IMAGE_TAG=%s\n' "${IMAGE_TAG}"
+          } | ssh -i "${HOME}/.ssh/deploy_key" -o BatchMode=yes "${VPS_USERNAME}@${VPS_HOST}" \
+            "umask 077 && cat > ${DEPLOY_DIR}/.env.deploy && chmod 600 ${DEPLOY_DIR}/.env.deploy"
+
+          # Run remote deploy script (merges persistent VPS ${DEPLOY_DIR}/.env containing
+          # POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_DB, REDIS_PASSWORD, GRAFANA_ADMIN_USER,
+          # and GRAFANA_ADMIN_PASSWORD with ephemeral .env.deploy; handles GHCR login,
+          # compose validation, pull, safe migrations, deploy, health checks, and rollback).
+          ssh -i "${HOME}/.ssh/deploy_key" -o BatchMode=yes "${VPS_USERNAME}@${VPS_HOST}" \
+            "chmod +x ${DEPLOY_DIR}/infrastructure/deployment/*.sh && ${DEPLOY_DIR}/infrastructure/deployment/deploy.sh ${DEPLOY_DIR}"
+
+      - name: Clean up ephemeral SSH key
+        if: always()
+        run: rm -f "${HOME}/.ssh/deploy_key"

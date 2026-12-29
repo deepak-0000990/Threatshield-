@@ -1,0 +1,53 @@
+# Version control & editor metadata
+.git
+.gitignore
+.github
+.vscode
+.idea
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Documentation & local scripts
+README.md
+docs/
+tests/
+scripts/
+infrastructure/monitoring/
+infrastructure/nginx/
+infrastructure/deployment/
+
+# Android project (never needed in Rust container builds)
+android/
+
+# Secrets & local environment files (NEVER bake into images)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.jks
+*.keystore
+secrets/
+credentials/
+
+# Rust build artifacts (compiled inside builder stage)
+target/
+**/target/
+Cargo.toml.bak
+
+# Private malware/APK samples (strictly excluded from build context)
+samples/
+quarantine/
+*.apk
+*.aab
+*.dex
+*.so
+
+# Logs & temporary files
+*.log
+tmp/
+temp/
+.cache/

@@ -1,0 +1,12 @@
+[package]
+name = "threatshield-call-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Call protection, E.164 normalization, and multi-indicator risk scoring engine for Threatshield"
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+threatshield-risk-engine = { path = "../risk-engine" }

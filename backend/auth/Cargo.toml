@@ -1,0 +1,17 @@
+[package]
+name = "threatshield-auth"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Authentication primitives (Argon2id password hashing, JWT claims, token rotation hashing) for Threatshield."
+
+[dependencies]
+argon2.workspace = true
+chrono.workspace = true
+hex.workspace = true
+jsonwebtoken.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+uuid.workspace = true

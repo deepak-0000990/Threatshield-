@@ -1,0 +1,196 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic E.164 phone number fixtures for Threatshield call-engine and call-protection tests. Uses strictly reserved fictional ranges (+15550100xxx NANP fictional, +441632960xxx Ofcom drama).",
+  "cases": [
+    {
+      "id": "call-benign-001",
+      "label": "Known personal contact (no reports)",
+      "phone_number": "+15550100101",
+      "expected_normalized": "+15550100101",
+      "default_country_code": null,
+      "caller_display_name": "Alex Rivera",
+      "is_whitelisted": false,
+      "is_blacklisted": false,
+      "reputation": null,
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_list_override": null
+    },
+    {
+      "id": "call-benign-002",
+      "label": "Formatted UK fictional number normalized to E.164",
+      "phone_number": "+44 (1632) 960-102",
+      "expected_normalized": "+441632960102",
+      "default_country_code": null,
+      "caller_display_name": "Clinic Reception",
+      "is_whitelisted": false,
+      "is_blacklisted": false,
+      "reputation": {
+        "report_count": 0,
+        "upstream_score": 5,
+        "source": "synthetic_fixture",
+        "suspected_fraud": false,
+        "attestation_failed": false
+      },
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_list_override": null
+    },
+    {
+      "id": "call-whitelist-001",
+      "label": "Whitelisted number overrides high-risk reputation",
+      "phone_number": "+15550100199",
+      "expected_normalized": "+15550100199",
+      "default_country_code": null,
+      "caller_display_name": "Trusted Support Desk",
+      "is_whitelisted": true,
+      "is_blacklisted": false,
+      "reputation": {
+        "report_count": 42,
+        "upstream_score": 92,
+        "source": "synthetic_fixture",
+        "suspected_fraud": true,
+        "attestation_failed": true
+      },
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_list_override": "whitelisted"
+    },
+    {
+      "id": "call-whitelist-002",
+      "label": "Whitelist takes precedence over blacklist when both set",
+      "phone_number": "+441632960198",
+      "expected_normalized": "+441632960198",
+      "default_country_code": null,
+      "caller_display_name": "Family Contact",
+      "is_whitelisted": true,
+      "is_blacklisted": true,
+      "reputation": null,
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_list_override": "whitelisted"
+    },
+    {
+      "id": "call-blacklist-001",
+      "label": "User-blacklisted number with no corroborating reputation stays below high",
+      "phone_number": "+15550100201",
+      "expected_normalized": "+15550100201",
+      "default_country_code": null,
+      "caller_display_name": null,
+      "is_whitelisted": false,
+      "is_blacklisted": true,
+      "reputation": null,
+      "expected_risk_level": "suspicious",
+      "expected_category": "spam_call",
+      "expected_list_override": "blacklisted",
+      "note": "Single-indicator guardrail caps score below High (70)."
+    },
+    {
+      "id": "call-blacklist-002",
+      "label": "User-blacklisted number corroborated by moderate spam reports",
+      "phone_number": "+441632960202",
+      "expected_normalized": "+441632960202",
+      "default_country_code": null,
+      "caller_display_name": "Telemarketing",
+      "is_whitelisted": false,
+      "is_blacklisted": true,
+      "reputation": {
+        "report_count": 6,
+        "upstream_score": 45,
+        "source": "synthetic_fixture",
+        "suspected_fraud": false,
+        "attestation_failed": false
+      },
+      "expected_risk_level": "high",
+      "expected_category": "spam_call",
+      "expected_list_override": "blacklisted"
+    },
+    {
+      "id": "call-spam-001",
+      "label": "Moderate spam reports and suspicious upstream score",
+      "phone_number": "+15550100301",
+      "expected_normalized": "+15550100301",
+      "default_country_code": null,
+      "caller_display_name": "Warranty Services",
+      "is_whitelisted": false,
+      "is_blacklisted": false,
+      "reputation": {
+        "report_count": 5,
+        "upstream_score": 48,
+        "source": "synthetic_fixture",
+        "suspected_fraud": false,
+        "attestation_failed": false
+      },
+      "expected_risk_level": "suspicious",
+      "expected_category": "spam_call",
+      "expected_list_override": null
+    },
+    {
+      "id": "call-spam-002",
+      "label": "High volume spam robocall with attestation failure",
+      "phone_number": "+15550100302",
+      "expected_normalized": "+15550100302",
+      "default_country_code": null,
+      "caller_display_name": "Survey Dialer",
+      "is_whitelisted": false,
+      "is_blacklisted": false,
+      "reputation": {
+        "report_count": 28,
+        "upstream_score": 76,
+        "source": "synthetic_fixture",
+        "suspected_fraud": false,
+        "attestation_failed": true
+      },
+      "expected_risk_level": "high",
+      "expected_category": "spam_call",
+      "expected_list_override": null
+    },
+    {
+      "id": "call-fraud-001",
+      "label": "Suspected bank impersonation fraud call with spoofed caller ID",
+      "phone_number": "+441632960401",
+      "expected_normalized": "+441632960401",
+      "default_country_code": null,
+      "caller_display_name": "Urgent Account Desk",
+      "is_whitelisted": false,
+      "is_blacklisted": false,
+      "reputation": {
+        "report_count": 35,
+        "upstream_score": 88,
+        "source": "synthetic_fixture",
+        "suspected_fraud": true,
+        "attestation_failed": true
+      },
+      "expected_risk_level": "high",
+      "expected_category": "fraud_call",
+      "expected_list_override": null
+    },
+    {
+      "id": "call-fraud-002",
+      "label": "00-prefixed international fraud number",
+      "phone_number": "001 555 010 0402",
+      "expected_normalized": "+15550100402",
+      "default_country_code": null,
+      "caller_display_name": "Prize Claim Office",
+      "is_whitelisted": false,
+      "is_blacklisted": false,
+      "reputation": {
+        "report_count": 19,
+        "upstream_score": 81,
+        "source": "synthetic_fixture",
+        "suspected_fraud": true,
+        "attestation_failed": false
+      },
+      "expected_risk_level": "high",
+      "expected_category": "fraud_call",
+      "expected_list_override": null
+    }
+  ],
+  "invalid_numbers": [
+    "",
+    "5550100999",
+    "+05550100999",
+    "+15550",
+    "+1555abc0100"
+  ]
+}

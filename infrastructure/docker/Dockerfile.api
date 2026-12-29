@@ -1,0 +1,54 @@
+# syntax=docker/dockerfile:1.7
+# Threatshield API — Multi-stage production Dockerfile
+# Zero secrets baked into build args or image layers.
+
+FROM rust:1.82-bookworm AS builder
+
+WORKDIR /app
+
+# Install build-time dependencies for OpenSSL/TLS/SQLx native crates if required.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config \
+    libssl-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Copy workspace manifests first to leverage Docker layer caching.
+COPY Cargo.toml Cargo.lock* ./
+COPY backend/ ./backend/
+
+# Build only the threatshield-api binary in release mode.
+RUN cargo build --release --locked --bin threatshield-api \
+    || cargo build --release --bin threatshield-api
+
+# ---------------------------------------------------------------------------
+# Minimal runtime stage
+# ---------------------------------------------------------------------------
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libssl3 \
+    curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 threatshield \
+    && useradd --system --uid 10001 --gid threatshield --shell /usr/sbin/nologin --create-home threatshield
+
+WORKDIR /app
+
+COPY --from=builder --chown=threatshield:threatshield /app/target/release/threatshield-api /usr/local/bin/threatshield-api
+COPY --from=builder --chown=threatshield:threatshield /app/backend/database/migrations /app/migrations
+
+# Enforce non-root execution
+USER threatshield
+
+ENV RUST_LOG=info \
+    APP_HOST=0.0.0.0 \
+    APP_PORT=8080
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD curl --fail --silent http://127.0.0.1:8080/health/live || exit 1
+
+ENTRYPOINT ["/usr/local/bin/threatshield-api"]

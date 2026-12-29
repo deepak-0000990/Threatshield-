@@ -1,0 +1,41 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+  external_labels:
+    environment: production
+    service: threatshield
+
+rule_files:
+  - /etc/prometheus/alerts.yml
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Internal-only scrape on frontend_net; Nginx denies public access to /metrics.
+  # Emits:
+  #   threatshield_http_requests_total
+  #   threatshield_http_request_duration_seconds
+  #   threatshield_auth_attempts_total
+  #   threatshield_scans_submitted_total
+  #   threatshield_threats_detected_total
+  #   threatshield_rate_limited_total
+  #   threatshield_worker_heartbeat_timestamp_seconds
+  #   threatshield_worker_active_jobs
+  #   threatshield_db_up
+  #   threatshield_redis_up
+  - job_name: threatshield-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8080"]
+        labels:
+          component: api
+
+  # Uncomment once node_exporter sidecar is deployed on the VPS host for CPU/memory graphs.
+  # - job_name: node-exporter
+  #   static_configs:
+  #     - targets: ["node-exporter:9100"]
+  #       labels:
+  #         component: host

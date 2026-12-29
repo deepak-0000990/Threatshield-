@@ -1,0 +1,58 @@
+# Rust / Cargo
+/target/
+**/target/
+Cargo.lock
+**/*.rs.bk
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+*.keystore
+local.properties
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/**/build/
+android/.idea/
+android/*.iml
+android/**/*.iml
+android/captures/
+android/.cxx/
+android/.externalNativeBuild/
+
+# Malware samples / untrusted uploads (never commit!)
+*.apk
+*.aab
+*.dex
+*.xapk
+samples/
+quarantine/
+uploads/
+
+# Databases / local runtime data
+*.db
+*.sqlite
+*.sqlite3
+*.log
+pgdata/
+redisdata/
+
+# IDEs / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Python / scripts
+__pycache__/
+*.py[cod]
+.venv/
+venv/

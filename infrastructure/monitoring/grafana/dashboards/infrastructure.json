@@ -1,0 +1,112 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Worker Heartbeat Age (seconds)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "time() - threatshield_worker_heartbeat_timestamp_seconds",
+          "legendFormat": "Heartbeat Age (s)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "yellow", "value": 60 },
+              { "color": "red", "value": 120 }
+            ]
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "title": "Database Up",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 8, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "threatshield_db_up",
+          "legendFormat": "PostgreSQL"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Redis Up",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 8, "x": 16, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "threatshield_redis_up",
+          "legendFormat": "Redis"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Host / Container CPU Utilization (requires node_exporter or cAdvisor)",
+      "type": "timeseries",
+      "description": "Enable node_exporter in infrastructure/monitoring/prometheus.yml to populate host CPU series.",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "100 * (1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[5m])))",
+          "legendFormat": "CPU % {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Host / Container Memory Utilization (requires node_exporter or cAdvisor)",
+      "type": "timeseries",
+      "description": "Enable node_exporter in infrastructure/monitoring/prometheus.yml to populate host memory series.",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "100 * (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes))",
+          "legendFormat": "Memory % {{instance}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Scrape Target Up Status",
+      "type": "timeseries",
+      "gridPos": { "h": 6, "w": 24, "x": 0, "y": 14 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "up",
+          "legendFormat": "{{job}} ({{instance}})"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["threatshield", "infrastructure", "worker"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "title": "Threatshield Infrastructure",
+  "uid": "threatshield-infrastructure",
+  "version": 1
+}

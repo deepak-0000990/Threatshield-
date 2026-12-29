@@ -1,0 +1,11 @@
+[package]
+name = "threatshield-privacy-engine"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Android permission-combination, spyware heuristic, and platform-limitation engine for Threatshield"
+
+[dependencies]
+serde.workspace = true
+threatshield-risk-engine = { path = "../risk-engine" }

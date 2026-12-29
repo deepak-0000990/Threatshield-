@@ -1,0 +1,34 @@
+[package]
+name = "threatshield-worker"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Isolated, resource-limited background malware analysis worker for Threatshield"
+
+[lib]
+name = "threatshield_worker"
+path = "src/lib.rs"
+
+[[bin]]
+name = "threatshield-worker"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+chrono.workspace = true
+dotenvy.workspace = true
+redis.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+threatshield-database = { path = "../database" }
+threatshield-malware-engine = { path = "../malware-engine" }
+threatshield-privacy-engine = { path = "../privacy-engine" }
+threatshield-risk-engine = { path = "../risk-engine" }
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true

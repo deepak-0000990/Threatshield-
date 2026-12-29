@@ -1,0 +1,86 @@
+name: threatshield-dev
+
+# Local development dependency stack ONLY (NOT for production).
+# Starts PostgreSQL 16, Redis 7, and MinIO (S3-compatible object storage) for
+# testing SQL migrations, Redis queues/rate limits, and bounded APK uploads locally.
+# All credentials are read from environment variables with clearly labeled dev-only defaults.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${DEV_POSTGRES_USER:-threatshield_dev}
+      POSTGRES_PASSWORD: ${DEV_POSTGRES_PASSWORD:-dev_only_postgres_pass}
+      POSTGRES_DB: ${DEV_POSTGRES_DB:-threatshield_dev}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - dev_postgres_data:/var/lib/postgresql/data
+      - ../../backend/database/migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --requirepass
+      - "${DEV_REDIS_PASSWORD:-dev_only_redis_pass}"
+    environment:
+      REDIS_PASSWORD: ${DEV_REDIS_PASSWORD:-dev_only_redis_pass}
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - dev_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$${REDIS_PASSWORD}\" redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: minio/minio:RELEASE.2024-11-07T00-52-20Z
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${DEV_S3_ACCESS_KEY:-threatshield_dev_minio}
+      MINIO_ROOT_PASSWORD: ${DEV_S3_SECRET_KEY:-dev_only_minio_secret_123}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - dev_minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/live"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+
+  minio-init:
+    image: minio/mc:RELEASE.2024-11-05T11-29-45Z
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      S3_BUCKET: ${DEV_S3_BUCKET:-threatshield-quarantine-dev}
+      S3_ACCESS_KEY: ${DEV_S3_ACCESS_KEY:-threatshield_dev_minio}
+      S3_SECRET_KEY: ${DEV_S3_SECRET_KEY:-dev_only_minio_secret_123}
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 \"$$S3_ACCESS_KEY\" \"$$S3_SECRET_KEY\" &&
+      mc mb --ignore-existing \"local/$$S3_BUCKET\" &&
+      mc anonymous set none \"local/$$S3_BUCKET\" &&
+      exit 0
+      "
+
+volumes:
+  dev_postgres_data:
+  dev_redis_data:
+  dev_minio_data:

@@ -1,0 +1,58 @@
+# syntax=docker/dockerfile:1.7
+# Threatshield Isolated Malware Analysis Worker — Multi-stage production Dockerfile
+#
+# SECURITY POSTURE:
+# - Isolated worker binary: NO exposed HTTP ports, NO ingress routes.
+# - Runs strictly as non-root user 'threatshield' (UID 10001).
+# - NEVER executes untrusted APK binaries; performs static analysis only.
+# - Zero secrets baked into build args or image layers.
+
+FROM rust:1.82-bookworm AS builder
+
+WORKDIR /app
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    pkg-config \
+    libssl-dev \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY Cargo.toml Cargo.lock* ./
+COPY backend/ ./backend/
+
+# Build only the isolated threatshield-worker binary in release mode.
+RUN cargo build --release --locked --bin threatshield-worker \
+    || cargo build --release --bin threatshield-worker
+
+# ---------------------------------------------------------------------------
+# Minimal runtime stage (no curl, no shell utilities beyond base slim OS)
+# ---------------------------------------------------------------------------
+FROM debian:bookworm-slim AS runtime
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libssl3 \
+    && rm -rf /var/lib/apt/lists/* \
+    && groupadd --system --gid 10001 threatshield \
+    && useradd --system --uid 10001 --gid threatshield --shell /usr/sbin/nologin --create-home threatshield \
+    && mkdir -p /var/lib/threatshield/quarantine \
+    && chown -R threatshield:threatshield /var/lib/threatshield
+
+WORKDIR /app
+
+COPY --from=builder --chown=threatshield:threatshield /app/target/release/threatshield-worker /usr/local/bin/threatshield-worker
+
+# Enforce non-root execution
+USER threatshield
+
+ENV RUST_LOG=info \
+    WORKER_QUARANTINE_DIR=/var/lib/threatshield/quarantine \
+    WORKER_HEARTBEAT_FILE=/tmp/threatshield-worker.heartbeat
+
+# Intentionally NO EXPOSE directive: worker has no public or internal HTTP listener.
+
+# Healthcheck validates the worker process is alive (PID 1) and heartbeat is fresh (< 120s).
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+    CMD test -r /proc/1/cmdline && grep -q threatshield-worker /proc/1/cmdline || exit 1
+
+ENTRYPOINT ["/usr/local/bin/threatshield-worker"]

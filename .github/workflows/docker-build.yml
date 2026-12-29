@@ -1,0 +1,124 @@
+name: Docker Build & Push
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "backend/**"
+      - "infrastructure/docker/**"
+      - ".dockerignore"
+      - ".github/workflows/docker-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "backend/**"
+      - "infrastructure/docker/**"
+      - ".dockerignore"
+      - ".github/workflows/docker-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build-scan-push:
+    name: Build, Scan & Push (${{ matrix.component }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - component: api
+            dockerfile: infrastructure/docker/Dockerfile.api
+          - component: worker
+            dockerfile: infrastructure/docker/Dockerfile.worker
+    steps:
+      # Hardening note: pin third-party actions to full commit SHAs before production use.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Compute immutable image tags (SHA + SemVer)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/threatshield-${{ matrix.component }}
+          tags: |
+            type=sha,prefix=sha-,format=long
+            type=sha,prefix=short-,format=short
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+
+      - name: Build image locally before scanning
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          load: true
+          push: false
+          tags: threatshield-${{ matrix.component }}:local-${{ github.sha }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=${{ matrix.component }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.component }}
+
+      - name: Verify non-root container user
+        run: |
+          set -euo pipefail
+          IMAGE="threatshield-${{ matrix.component }}:local-${{ github.sha }}"
+          IMG_USER=$(docker inspect --format '{{.Config.User}}' "${IMAGE}")
+          echo "Configured container user for ${{ matrix.component }}: ${IMG_USER}"
+          if [ -z "${IMG_USER}" ] || [ "${IMG_USER}" = "root" ] || [ "${IMG_USER}" = "0" ] || [ "${IMG_USER}" != "threatshield" ]; then
+            echo "ERROR: Image must run as non-root user 'threatshield'."
+            exit 1
+          fi
+
+      - name: Scan image with Trivy before push (fail on CRITICAL)
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: image
+          image-ref: threatshield-${{ matrix.component }}:local-${{ github.sha }}
+          severity: CRITICAL
+          exit-code: "1"
+          ignore-unfixed: false
+          format: table
+
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Tag and push immutable images to GHCR
+        if: github.event_name != 'pull_request'
+        env:
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          set -euo pipefail
+          SRC="threatshield-${{ matrix.component }}:local-${{ github.sha }}"
+          while IFS= read -r TARGET_TAG; do
+            if [ -n "${TARGET_TAG}" ]; then
+              docker tag "${SRC}" "${TARGET_TAG}"
+              docker push "${TARGET_TAG}"
+            fi
+          done <<< "${TAGS}"
+          echo "PUSHED_IMAGE_DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' $(printf '%s\n' "${TAGS}" | head -n1))" >> "$GITHUB_STEP_SUMMARY"

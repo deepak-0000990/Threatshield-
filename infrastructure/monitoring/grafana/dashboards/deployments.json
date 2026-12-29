@@ -1,0 +1,90 @@
+{
+  "annotations": {
+    "list": [
+      {
+        "builtIn": 1,
+        "datasource": { "type": "grafana", "uid": "-- Grafana --" },
+        "enable": true,
+        "hide": false,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Deployments",
+        "type": "dashboard"
+      }
+    ]
+  },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "API Availability Around Releases",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "up{job=\"threatshield-api\"}",
+          "legendFormat": "API Up"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Release Error Rate Guard (5xx %)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "100 * (sum(rate(threatshield_http_requests_total{job=\"threatshield-api\",status=~\"5..\"}[5m])) / clamp_min(sum(rate(threatshield_http_requests_total{job=\"threatshield-api\"}[5m])), 0.001))",
+          "legendFormat": "5xx %"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Post-Deploy Latency p95 (s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(threatshield_http_request_duration_seconds_bucket{job=\"threatshield-api\"}[5m])))",
+          "legendFormat": "p95 latency"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Dependency Health Checks (DB / Redis / Worker Age)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "threatshield_db_up",
+          "legendFormat": "DB Up"
+        },
+        {
+          "expr": "threatshield_redis_up",
+          "legendFormat": "Redis Up"
+        },
+        {
+          "expr": "clamp_max((time() - threatshield_worker_heartbeat_timestamp_seconds) < bool 120, 1)",
+          "legendFormat": "Worker Fresh (<120s)"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["threatshield", "deployments", "releases"],
+  "templating": { "list": [] },
+  "time": { "from": "now-24h", "to": "now" },
+  "title": "Threatshield Deployments & Release Health",
+  "uid": "threatshield-deployments",
+  "version": 1
+}

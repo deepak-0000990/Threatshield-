@@ -1,0 +1,102 @@
+groups:
+  - name: threatshield_critical
+    interval: 30s
+    rules:
+      - alert: ThreatshieldApiDown
+        expr: up{job="threatshield-api"} == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "Threatshield API is unreachable"
+          description: "Prometheus has failed to scrape threatshield-api /metrics for more than 1 minute."
+
+      - alert: ThreatshieldDatabaseDown
+        expr: threatshield_db_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: database
+        annotations:
+          summary: "PostgreSQL database is down"
+          description: "API metrics report threatshield_db_up == 0 for more than 1 minute."
+
+      - alert: ThreatshieldRedisDown
+        expr: threatshield_redis_up == 0
+        for: 1m
+        labels:
+          severity: critical
+          component: cache
+        annotations:
+          summary: "Redis cache/queue is down"
+          description: "API metrics report threatshield_redis_up == 0 for more than 1 minute."
+
+      - alert: ThreatshieldWorkerHeartbeatStale
+        expr: (time() - threatshield_worker_heartbeat_timestamp_seconds) > 120
+        for: 1m
+        labels:
+          severity: critical
+          component: worker
+        annotations:
+          summary: "Threatshield isolated worker heartbeat stale (>120s)"
+          description: "No worker heartbeat has been observed in Redis via API /metrics for over 120 seconds."
+
+      - alert: ThreatshieldApiHighErrorRate
+        expr: |
+          (
+            sum(rate(threatshield_http_requests_total{job="threatshield-api",status=~"5.."}[5m]))
+            /
+            clamp_min(sum(rate(threatshield_http_requests_total{job="threatshield-api"}[5m])), 0.001)
+          ) > 0.05
+        for: 5m
+        labels:
+          severity: critical
+          component: api
+        annotations:
+          summary: "Threatshield API 5xx error rate exceeds 5%"
+          description: "More than 5% of API requests returned HTTP 5xx over the last 5 minutes."
+
+      - alert: ThreatshieldApiHighLatencyP95
+        expr: |
+          histogram_quantile(
+            0.95,
+            sum by (le) (rate(threatshield_http_request_duration_seconds_bucket{job="threatshield-api"}[5m]))
+          ) > 1.0
+        for: 5m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Threatshield API p95 latency exceeds 1s"
+          description: "API p95 response latency has exceeded 1.0 second for 5 minutes."
+
+      - alert: ThreatshieldAuthFailureSpike
+        expr: sum(rate(threatshield_auth_attempts_total{job="threatshield-api",result="failure"}[5m])) > 1.0
+        for: 3m
+        labels:
+          severity: warning
+          component: auth
+        annotations:
+          summary: "Elevated authentication failure rate"
+          description: "Authentication failure rate exceeds 1/s for 3 minutes (possible credential stuffing)."
+
+      - alert: ThreatshieldRateLimitSpike
+        expr: sum(rate(threatshield_rate_limited_total{job="threatshield-api"}[5m])) > 5.0
+        for: 3m
+        labels:
+          severity: warning
+          component: api
+        annotations:
+          summary: "Elevated API rate-limiting activity"
+          description: "More than 5 requests/sec are being rate-limited for 3 minutes."
+
+      - alert: ThreatshieldWorkerHighActiveJobs
+        expr: threatshield_worker_active_jobs > 10
+        for: 5m
+        labels:
+          severity: warning
+          component: worker
+        annotations:
+          summary: "Elevated active malware worker jobs"
+          description: "More than 10 concurrent static-analysis jobs have been active for over 5 minutes."

@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic SMS samples for Threatshield privacy-first sms-engine and sms-protection tests. Uses strictly RFC 2606 domains and synthetic phone numbers. No raw SMS bodies are persisted by Threatshield.",
+  "cases": [
+    {
+      "id": "sms-benign-001",
+      "label": "Friendly appointment reminder",
+      "sender": "+15550100105",
+      "body": "Hi Sam, your dentist appointment is confirmed for Thursday at 10:30 AM.",
+      "sender_reputation_score": 0,
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_extracted_domains": [],
+      "must_redact_substrings": [],
+      "must_contain_markers": []
+    },
+    {
+      "id": "sms-benign-002",
+      "label": "Legitimate OTP notice with no link or urgency",
+      "sender": "MYAPP-TEST",
+      "body": "Your verification code is 991244. Do not share this OTP with anyone.",
+      "sender_reputation_score": null,
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_extracted_domains": [],
+      "must_redact_substrings": ["991244"],
+      "must_contain_markers": ["[DIGITS]"]
+    },
+    {
+      "id": "sms-banking-001",
+      "label": "Fake banking KYC suspension lure with high-risk sender",
+      "sender": "+15550100501",
+      "body": "URGENT: Your bank account suspended today! Complete KYC immediately at https://kyc-update.example.invalid/verify?acct=987654321&pin=1234",
+      "sender_reputation_score": 85,
+      "expected_risk_level": "high",
+      "expected_category": "fake_banking",
+      "expected_extracted_domains": ["kyc-update.example.invalid"],
+      "must_redact_substrings": ["acct=987654321", "pin=1234"],
+      "must_contain_markers": ["[URL:kyc-update.example.invalid]"]
+    },
+    {
+      "id": "sms-banking-002",
+      "label": "Credit card blocked phishing lure with email harvesting",
+      "sender": "+441632960502",
+      "body": "Final warning: credit card blocked. Reply with ID to verify@fakebank.test or visit http://card-unlock.invalid/login?session=secret99",
+      "sender_reputation_score": 72,
+      "expected_risk_level": "high",
+      "expected_category": "fake_banking",
+      "expected_extracted_domains": ["card-unlock.invalid"],
+      "must_redact_substrings": ["verify@fakebank.test", "session=secret99"],
+      "must_contain_markers": ["[EMAIL]", "[URL:card-unlock.invalid]"]
+    },
+    {
+      "id": "sms-otp-001",
+      "label": "OTP phishing attempt with urgent link and code redaction",
+      "sender": "+15550100503",
+      "body": "URGENT: Unauthorized login detected. Share your code 482910 immediately at https://otp-check.example.test/reset?u=42&otp=482910",
+      "sender_reputation_score": 65,
+      "expected_risk_level": "high",
+      "expected_category": "otp_phishing",
+      "expected_extracted_domains": ["otp-check.example.test"],
+      "must_redact_substrings": ["482910", "u=42", "otp=482910"],
+      "must_contain_markers": ["[DIGITS]", "[URL:otp-check.example.test]"]
+    },
+    {
+      "id": "sms-delivery-001",
+      "label": "Parcel customs fee scam with link",
+      "sender": "+441632960504",
+      "body": "Courier notice: Your parcel delivery failed due to incomplete address. Pay customs fee within 24 hours at https://parcel-pay.invalid/redeliver?id=TRK8899",
+      "sender_reputation_score": 78,
+      "expected_risk_level": "high",
+      "expected_category": "delivery_scam",
+      "expected_extracted_domains": ["parcel-pay.invalid"],
+      "must_redact_substrings": ["id=TRK8899"],
+      "must_contain_markers": ["[URL:parcel-pay.invalid]"]
+    },
+    {
+      "id": "sms-delivery-002",
+      "label": "Package held scam without known sender reputation",
+      "sender": "PARCEL-INFO",
+      "body": "Package held at depot. Schedule redelivery at http://depot.example.test/track?ref=556677",
+      "sender_reputation_score": null,
+      "expected_risk_level": "suspicious",
+      "expected_category": "delivery_scam",
+      "expected_extracted_domains": ["depot.example.test"],
+      "must_redact_substrings": ["ref=556677"],
+      "must_contain_markers": ["[URL:depot.example.test]"]
+    },
+    {
+      "id": "sms-urgency-001",
+      "label": "Generic urgency phishing lure with OTP reference",
+      "sender": "+15550100505",
+      "body": "Act now! Final warning: confirm your security code 739201 immediately at https://alert-notice.example/confirm?token=abc123",
+      "sender_reputation_score": 40,
+      "expected_risk_level": "high",
+      "expected_category": "otp_phishing",
+      "expected_extracted_domains": ["alert-notice.example"],
+      "must_redact_substrings": ["739201", "token=abc123"],
+      "must_contain_markers": ["[DIGITS]", "[URL:alert-notice.example]"]
+    },
+    {
+      "id": "sms-urgency-002",
+      "label": "Suspicious sender urgency text without link",
+      "sender": "+15550100506",
+      "body": "URGENT action required within 24 hours regarding your recent invoice 12345678.",
+      "sender_reputation_score": 35,
+      "expected_risk_level": "suspicious",
+      "expected_category": "sms_phishing",
+      "expected_extracted_domains": [],
+      "must_redact_substrings": ["12345678"],
+      "must_contain_markers": ["[DIGITS]"]
+    }
+  ]
+}

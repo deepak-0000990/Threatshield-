@@ -1,0 +1,160 @@
+name: CI Backend
+
+on:
+  push:
+    branches: [main, develop]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "backend/**"
+      - ".github/workflows/ci-backend.yml"
+  pull_request:
+    branches: [main, develop]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "backend/**"
+      - ".github/workflows/ci-backend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-backend-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: "1"
+  SQLX_OFFLINE: "true"
+
+jobs:
+  lint-and-test:
+    name: Format, Clippy & Unit Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      # Hardening note: pin third-party actions to full commit SHAs before production use.
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+
+      - name: Run Clippy with warnings denied
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Run unit tests
+        run: |
+          mkdir -p test-artifacts
+          cargo test --workspace --lib --bins -- --nocapture 2>&1 | tee test-artifacts/unit-tests.log
+
+      - name: Upload unit test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-test-logs
+          path: test-artifacts/
+          retention-days: 14
+
+  integration-and-migrations:
+    name: Integration Tests & Migration Validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: threatshield_test
+          POSTGRES_PASSWORD: threatshield_ci_only_password
+          POSTGRES_DB: threatshield_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U threatshield_test -d threatshield_test"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      DATABASE_URL: postgres://threatshield_test:threatshield_ci_only_password@127.0.0.1:5432/threatshield_test
+      REDIS_URL: redis://127.0.0.1:6379/0
+      JWT_SECRET: ci-only-ephemeral-jwt-secret-not-for-production-use-0123456789
+      SQLX_OFFLINE: "false"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo registry and build artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends postgresql-client
+
+      - name: Validate SQL migrations against PostgreSQL 16
+        run: |
+          set -euo pipefail
+          mkdir -p test-artifacts
+          for migration in $(ls -1 backend/database/migrations/*.sql | sort); do
+            echo "Applying migration: ${migration}"
+            psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -f "${migration}"
+          done
+          echo "Verifying all 18 expected Threatshield tables exist..."
+          psql "${DATABASE_URL}" -v ON_ERROR_STOP=1 -c "\dt" | tee test-artifacts/schema-tables.log
+          EXPECTED_TABLES=(
+            users devices user_settings phone_reputation url_reputation
+            domain_reputation app_reputation malware_signatures threat_reports
+            security_events scan_history intelligence_sources intelligence_updates
+            audit_logs refresh_tokens user_phone_lists scan_jobs notifications
+          )
+          for tbl in "${EXPECTED_TABLES[@]}"; do
+            psql "${DATABASE_URL}" -tAc "SELECT to_regclass('public.${tbl}');" | grep -qx "${tbl}" \
+              || { echo "Missing required table: ${tbl}"; exit 1; }
+          done
+          echo "Verified ${#EXPECTED_TABLES[@]} required tables."
+
+      - name: Run integration tests
+        run: |
+          set -euo pipefail
+          cargo test --workspace --tests -- --nocapture 2>&1 | tee test-artifacts/integration-tests.log
+
+      - name: Upload integration test artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-integration-test-logs
+          path: test-artifacts/
+          retention-days: 14
+
+  dependency-audit:
+    name: Cargo Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run cargo-audit security check
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}

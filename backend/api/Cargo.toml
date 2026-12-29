@@ -1,0 +1,48 @@
+[package]
+name = "threatshield-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "HTTP API gateway and orchestration service for Threatshield."
+
+[lib]
+name = "threatshield_api"
+path = "src/lib.rs"
+
+[[bin]]
+name = "threatshield-api"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+axum.workspace = true
+base64.workspace = true
+chrono.workspace = true
+dotenvy.workspace = true
+hex.workspace = true
+redis.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+tower.workspace = true
+tower-http.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+
+threatshield-auth = { path = "../auth" }
+threatshield-call-engine = { path = "../call-engine" }
+threatshield-database = { path = "../database" }
+threatshield-malware-engine = { path = "../malware-engine" }
+threatshield-privacy-engine = { path = "../privacy-engine" }
+threatshield-risk-engine = { path = "../risk-engine" }
+threatshield-sms-engine = { path = "../sms-engine" }
+threatshield-threat-intelligence = { path = "../threat-intelligence" }
+
+[dev-dependencies]
+tower = { workspace = true, features = ["util"] }

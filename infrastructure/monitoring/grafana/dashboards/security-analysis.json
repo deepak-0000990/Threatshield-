@@ -1,0 +1,83 @@
+{
+  "annotations": { "list": [] },
+  "editable": false,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "Threats Detected by Category & Level",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (category, level) (rate(threatshield_threats_detected_total[5m]))",
+          "legendFormat": "{{category}} ({{level}})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Malware & Content Scans Submitted (req/s)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(threatshield_scans_submitted_total[5m]))",
+          "legendFormat": "Scans Submitted"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Authentication Attempts by Result",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum by (result) (rate(threatshield_auth_attempts_total[5m]))",
+          "legendFormat": "{{result}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Isolated Worker Active Jobs",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "threatshield_worker_active_jobs",
+          "legendFormat": "Active Jobs"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "Rate-Limit Events (Possible Abuse)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 16 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "expr": "sum(rate(threatshield_rate_limited_total[5m]))",
+          "legendFormat": "Rate-Limited req/s"
+        }
+      ]
+    }
+  ],
+  "refresh": "30s",
+  "schemaVersion": 39,
+  "tags": ["threatshield", "security", "analysis"],
+  "templating": { "list": [] },
+  "time": { "from": "now-6h", "to": "now" },
+  "title": "Threatshield Security Analysis",
+  "uid": "threatshield-security-analysis",
+  "version": 1
+}

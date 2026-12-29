@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.0",
+  "description": "Synthetic Android app permission-combination fixtures for Threatshield privacy-engine and privacy-monitor tests. Package names use reserved .example namespace.",
+  "cases": [
+    {
+      "id": "priv-benign-001",
+      "label": "Minimal benign flashlight app",
+      "snapshot": {
+        "package_name": "com.example.simpleflashlight",
+        "permissions": [
+          "android.permission.CAMERA"
+        ],
+        "accessibility_enabled": false,
+        "device_admin_enabled": false,
+        "hidden_launcher_icon": false,
+        "unknown_installer_source": false,
+        "persistent_background_activity": false,
+        "android_api_level": 34
+      },
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "must_include_limitations": true
+    },
+    {
+      "id": "priv-benign-002",
+      "label": "Offline notes app with internet permission only",
+      "snapshot": {
+        "package_name": "com.example.notes",
+        "permissions": [
+          "android.permission.INTERNET"
+        ],
+        "accessibility_enabled": false,
+        "device_admin_enabled": false,
+        "hidden_launcher_icon": false,
+        "unknown_installer_source": false,
+        "persistent_background_activity": false,
+        "android_api_level": 34
+      },
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "must_include_limitations": true
+    },
+    {
+      "id": "priv-suspicious-001",
+      "label": "Aggressive tracker with background location and microphone",
+      "snapshot": {
+        "package_name": "com.example.tracker.weather",
+        "permissions": [
+          "android.permission.ACCESS_BACKGROUND_LOCATION",
+          "android.permission.RECORD_AUDIO",
+          "android.permission.INTERNET"
+        ],
+        "accessibility_enabled": false,
+        "device_admin_enabled": false,
+        "hidden_launcher_icon": false,
+        "unknown_installer_source": true,
+        "persistent_background_activity": true,
+        "android_api_level": 34
+      },
+      "expected_risk_level": "suspicious",
+      "expected_category": "excessive_privacy_risk",
+      "must_include_limitations": true
+    },
+    {
+      "id": "priv-suspicious-002",
+      "label": "Sideloaded over-privileged SMS, call log, and contacts reader",
+      "snapshot": {
+        "package_name": "com.example.backup.tool",
+        "permissions": [
+          "android.permission.READ_SMS",
+          "android.permission.READ_CALL_LOG",
+          "android.permission.READ_CONTACTS"
+        ],
+        "accessibility_enabled": false,
+        "device_admin_enabled": false,
+        "hidden_launcher_icon": false,
+        "unknown_installer_source": true,
+        "persistent_background_activity": false,
+        "android_api_level": 33
+      },
+      "expected_risk_level": "suspicious",
+      "expected_category": "excessive_privacy_risk",
+      "must_include_limitations": true
+    },
+    {
+      "id": "priv-single-indicator-001",
+      "label": "Hidden launcher icon alone must not escalate to high risk",
+      "snapshot": {
+        "package_name": "com.example.oemhelper",
+        "permissions": [],
+        "accessibility_enabled": false,
+        "device_admin_enabled": false,
+        "hidden_launcher_icon": true,
+        "unknown_installer_source": false,
+        "persistent_background_activity": false,
+        "android_api_level": 34
+      },
+      "expected_risk_level": "low",
+      "expected_category": "spyware",
+      "must_include_limitations": true,
+      "note": "Score must stay strictly below 70 under multi-indicator policy."
+    },
+    {
+      "id": "priv-spyware-001",
+      "label": "High-risk stalkerware combo (SMS + Accessibility + Contacts + Device Admin + hidden icon)",
+      "snapshot": {
+        "package_name": "com.example.stealth.monitor",
+        "permissions": [
+          "android.permission.READ_SMS",
+          "android.permission.RECEIVE_SMS",
+          "android.permission.READ_CONTACTS",
+          "android.permission.READ_CALL_LOG",
+          "android.permission.SYSTEM_ALERT_WINDOW",
+          "android.permission.ACCESS_BACKGROUND_LOCATION",
+          "android.permission.RECORD_AUDIO"
+        ],
+        "accessibility_enabled": true,
+        "device_admin_enabled": true,
+        "hidden_launcher_icon": true,
+        "unknown_installer_source": true,
+        "persistent_background_activity": true,
+        "android_api_level": 34
+      },
+      "expected_risk_level": "high",
+      "expected_category": "spyware",
+      "must_include_limitations": true
+    }
+  ]
+}

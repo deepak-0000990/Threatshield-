@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "description": "Safe synthetic URL fixtures strictly using RFC 2606 reserved domains (.example, .invalid, .test, example.com, example.org). Never contains live phishing or malicious URLs.",
+  "cases": [
+    {
+      "id": "url-safe-001",
+      "label": "Normal HTTPS documentation URL",
+      "url": "https://docs.example.com/getting-started",
+      "expected_domain": "docs.example.com",
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_signals": []
+    },
+    {
+      "id": "url-safe-002",
+      "label": "Benign status page on .example TLD",
+      "url": "https://status.threatshield.example/health",
+      "expected_domain": "status.threatshield.example",
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_signals": []
+    },
+    {
+      "id": "url-safe-003",
+      "label": "Benign resource with query parameter stripped on redaction",
+      "url": "https://portal.example.org/account/summary?session=redacted_test_token",
+      "expected_domain": "portal.example.org",
+      "expected_risk_level": "low",
+      "expected_category": "benign",
+      "expected_signals": ["query_stripped_when_persisted"]
+    },
+    {
+      "id": "url-suspicious-001",
+      "label": "Unencrypted HTTP login lure path",
+      "url": "http://signin.example.test/verify-account",
+      "expected_domain": "signin.example.test",
+      "expected_risk_level": "suspicious",
+      "expected_category": "sms_phishing",
+      "expected_signals": ["insecure_http", "phishing_path_keyword"]
+    },
+    {
+      "id": "url-suspicious-002",
+      "label": "Excessive subdomain nesting mimicking bank portal",
+      "url": "https://login.secure.verify.banking.portal.example.test/update",
+      "expected_domain": "login.secure.verify.banking.portal.example.test",
+      "expected_risk_level": "suspicious",
+      "expected_category": "fake_banking",
+      "expected_signals": ["excessive_subdomains", "phishing_path_keyword"]
+    },
+    {
+      "id": "url-suspicious-003",
+      "label": "Embedded credential userinfo trick (@) in URL",
+      "url": "https://bank.example.com@phish-target.invalid/login",
+      "expected_domain": "phish-target.invalid",
+      "expected_risk_level": "suspicious",
+      "expected_category": "malicious_url",
+      "expected_signals": ["credential_in_url", "phishing_path_keyword"]
+    },
+    {
+      "id": "url-phishing-001",
+      "label": "Typosquatting bank KYC credential phishing lure",
+      "url": "http://paypa1-secure-verify.login.invalid/kyc/reset-password?otp=123456",
+      "expected_domain": "paypa1-secure-verify.login.invalid",
+      "expected_risk_level": "high",
+      "expected_category": "fake_banking",
+      "expected_signals": [
+        "insecure_http",
+        "typosquatting_brand_lookalike",
+        "phishing_path_keyword",
+        "query_stripped_when_persisted"
+      ]
+    },
+    {
+      "id": "url-phishing-002",
+      "label": "Punycode lookalike OTP theft URL",
+      "url": "https://xn--pple-43d.verify-security.test/otp/confirm?code=654321",
+      "expected_domain": "xn--pple-43d.verify-security.test",
+      "expected_risk_level": "high",
+      "expected_category": "otp_phishing",
+      "expected_signals": [
+        "punycode_idn",
+        "phishing_path_keyword",
+        "query_stripped_when_persisted"
+      ]
+    },
+    {
+      "id": "url-malicious-001",
+      "label": "Parcel customs fee lure on invalid test domain",
+      "url": "http://parcel-customs-fee.redelivery.invalid/pay?tracking=TEST12345",
+      "expected_domain": "parcel-customs-fee.redelivery.invalid",
+      "expected_risk_level": "high",
+      "expected_category": "delivery_scam",
+      "expected_signals": [
+        "insecure_http",
+        "delivery_scam_keyword",
+        "query_stripped_when_persisted"
+      ]
+    },
+    {
+      "id": "url-malicious-002",
+      "label": "Raw documentation IPv4 literal URL (RFC 5737 TEST-NET-1)",
+      "url": "http://192.0.2.10:8080/update/app.apk?token=dummy",
+      "expected_domain": "192.0.2.10",
+      "expected_risk_level": "high",
+      "expected_category": "malicious_url",
+      "expected_signals": [
+        "insecure_http",
+        "ip_literal_host",
+        "apk_download_path",
+        "query_stripped_when_persisted"
+      ]
+    }
+  ]
+}

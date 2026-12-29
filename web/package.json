@@ -1,0 +1,16 @@
+{
+  "name": "threatshield-web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Zero-dependency Threatshield cybersecurity dashboard (ES2022 modules + Node 24 proxy server)",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/analyzers.test.mjs tests/server.smoke.mjs",
+    "smoke": "node --test tests/server.smoke.mjs",
+    "check": "node --check server.mjs && node --check public/js/api.js && node --check public/js/local-analyzers.js && node --check public/js/components.js && node --check public/js/app.js"
+  }
+}
